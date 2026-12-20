@@ -22,6 +22,8 @@ pub struct ComposerWorld {
     pub first_streamed_chunk: Option<String>,
     pub first_streamed_chunk_elapsed_ms: Option<u128>,
     pub cookie_jar: Arc<Jar>,
+    registration: serde_json::Value,
+    saved_pages: serde_json::Value,
     pub page_config: HashMap<String, String>,
     pub variables: HashMap<String, String>,
     pub last_request_duration: Option<Duration>,
@@ -58,6 +60,8 @@ impl ComposerWorld {
             first_streamed_chunk: None,
             first_streamed_chunk_elapsed_ms: None,
             cookie_jar: jar,
+            registration: serde_json::Value::Null,
+            saved_pages: serde_json::Value::Null,
             page_config: HashMap::new(),
             variables: HashMap::new(),
             last_request_duration: None,
@@ -198,6 +202,65 @@ impl ComposerWorld {
         self.variables.clear();
         self.last_request_duration = None;
     }
+}
+
+#[given(regex = r#"^an (RFA|IFA) page at "([^"]+)" ready for registration$"#)]
+fn prepare_page(world: &mut ComposerWorld, kind: String, path: String) {
+    world.registration = serde_json::json!({
+        "path": path, "page_id": "artifact", "type": kind.to_lowercase(),
+        "template": "artifact", "rfa": "artifact", "timeout_ms": 3000
+    });
+}
+
+#[given(regex = r#"^the page omits "([^"]+)"$"#)]
+fn omit_page_field(world: &mut ComposerWorld, field: String) {
+    world.registration.as_object_mut().unwrap().remove(&field).unwrap();
+}
+
+#[given("the interaction settings are:")]
+fn set_interaction(world: &mut ComposerWorld, step: &GherkinStep) {
+    world.registration["interaction"] = serde_json::from_str(step.docstring().unwrap()).unwrap();
+}
+
+#[when("I submit the page for registration")]
+async fn submit_page(world: &mut ComposerWorld) {
+    let response = world.client.as_ref().unwrap()
+        .post(format!("{}:9000/admin/config/pages", world.admin_url))
+        .json(&world.registration).send().await.unwrap();
+    world.last_status = Some(response.status().as_u16());
+    world.last_response = Some(response.text().await.unwrap());
+}
+
+async fn registered_pages(world: &ComposerWorld) -> serde_json::Value {
+    world.client.as_ref().unwrap()
+        .get(format!("{}:9000/admin/config/pages", world.admin_url))
+        .send().await.unwrap().error_for_status().unwrap().json().await.unwrap()
+}
+
+#[given("the page is already registered")]
+async fn save_registered_page(world: &mut ComposerWorld) {
+    submit_page(world).await;
+    check_status(world, 201).await;
+    world.saved_pages = registered_pages(world).await;
+    assert_eq!(world.saved_pages.as_array().unwrap().len(), 1);
+}
+
+#[then("the previously saved page config is preserved")]
+async fn check_saved_page(world: &mut ComposerWorld) {
+    assert_eq!(registered_pages(world).await, world.saved_pages);
+}
+
+#[when("I register the page and render it twice")]
+async fn register_and_render(world: &mut ComposerWorld) {
+    submit_page(world).await;
+    check_status(world, 201).await;
+    let path = world.registration["path"].as_str().unwrap().to_owned();
+    request_page(world, path.clone()).await;
+    check_status(world, 200).await;
+    let first = world.last_response.clone().unwrap();
+    request_page(world, path).await;
+    check_status(world, 200).await;
+    assert_eq!(world.last_response.as_ref().unwrap(), &first);
 }
 
 async fn wait_for_http(client: &reqwest::Client, url: &str) {

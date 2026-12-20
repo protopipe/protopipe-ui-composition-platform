@@ -31,6 +31,16 @@ jobs:
       - name: Build and run BDD profile
         run: podman-compose -f compose.yaml --profile ci up --build --abort-on-container-exit --exit-code-from test-bdd
 
+      - name: Measure page registration on the tested Composer image
+        if: github.event_name == 'workflow_dispatch'
+        run: tests/load/check-page-registration.sh
+
+      - name: Test Composer registration and experiment overrides
+        if: github.event_name == 'workflow_dispatch'
+        run: >-
+          podman-compose -f compose.yaml --profile ci run --rm --no-deps
+          test-bdd cargo test --locked --manifest-path services/composer/Cargo.toml
+
       - name: Clean up
         if: always()
         run: podman-compose -f compose.yaml --profile ci down --volumes --remove-orphans

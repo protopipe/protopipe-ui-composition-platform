@@ -1,3 +1,8 @@
+mod interaction;
+#[cfg(test)]
+mod interaction_tests;
+pub(crate) use interaction::validate_interaction;
+
 mod page_config;
 mod page_resolver;
 mod rfa_config;
@@ -9,7 +14,7 @@ use crate::AppState;
 
 #[allow(unused_imports)]
 pub use page_config::{
-    validate_page_config, ComposerRoute, DataValue, DynamicRestData, GetParameterData, PageConfig,
+    ComposerRoute, DataValue, DynamicRestData, GetParameterData, PageConfig,
     PageConfigDto, PageDataDto, PageDelivery, PageType, PostServiceData, ProxyMarkerReplacement, RedirectData, RestServiceData, 
     RestServiceRequest, ServiceValueMapping, ServiceValueSource, StaticData, SubmitRouteConfig
 };
