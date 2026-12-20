@@ -47,7 +47,11 @@ The Composer validates action structure only during registration, including
 interaction settings supplied by experiment variants. It does not repeat
 schema validation for each render. Explicit IFA overrides supply their own
 actions. A channel-only override applies to an IFA. Switching to RFA drops
-inherited interaction settings. Registration does not contact a broker
+inherited interaction settings. An explicit switch to Composer delivery
+supplies its own root RFA because a proxy page may have none. An experiment
+that only changes channels can omit the delivery and artifact type fields.
+
+Registration does not contact a broker
 or backend. The Message Bridge resolves physical channels from deployment
 configuration. IFA and service owners verify their event contracts in CI/CD.
 Invalid configurations return HTTP 400 with the offending field and leave

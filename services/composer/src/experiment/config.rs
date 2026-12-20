@@ -73,17 +73,30 @@ pub struct PageOverridesDto {
 
 impl PageOverridesDto {
     fn validate_artifact(&self) -> Result<(), &'static str> {
-        if let Some(page::PageDelivery::UpstreamProxy { origin, .. }) = &self.delivery {
-            if origin.trim().is_empty() {
-                return Err("Proxy pages must define an upstream origin");
-            }
-        }
+        self.validate_delivery()?;
         match &self.page_type {
             Some(kind) => page::validate_interaction(kind, self.interaction.as_ref()),
             None if self.interaction.is_some() => {
                 page::validate_interaction(&page::PageType::Ifa, self.interaction.as_ref())
             }
             None => Ok(()),
+        }
+    }
+
+    fn validate_delivery(&self) -> Result<(), &'static str> {
+        use crate::page::PageDelivery::{Composer, UpstreamProxy};
+        use self::RfaOverride::{Direct, Replace};
+
+        match (&self.delivery, &self.rfa) {
+            (_, Some(Direct(name) | Replace { new: name, .. })) if name.trim().is_empty() => {
+                Err("RFA overrides must define a non-blank RFA name")
+            }
+            (Some(UpstreamProxy { origin, .. }), _) if origin.trim().is_empty() => {
+                Err("Proxy pages must define an upstream origin")
+            }
+            (Some(Composer), Some(Direct(_))) => Ok(()),
+            (Some(Composer), _) => Err("Composer delivery overrides must define a direct RFA"),
+            _ => Ok(()),
         }
     }
 }
@@ -243,6 +256,35 @@ mod tests {
         assert!(settings.validate_artifact().is_ok());
         settings.page_type = Some(page::PageType::Rfa);
         assert!(settings.validate_artifact().is_err());
+    }
+
+    #[test]
+    fn rejects_blank_direct_and_replacement_rfa_overrides() {
+        let mut settings = PageOverridesDto::default();
+        settings.rfa = Some(RfaOverride::Direct("  ".to_string()));
+        assert!(settings.validate_artifact().is_err());
+
+        settings.rfa = Some(RfaOverride::Replace {
+            old: "hero_v1".to_string(),
+            new: "\t".to_string(),
+        });
+        assert!(settings.validate_artifact().is_err());
+    }
+
+    #[test]
+    fn composer_delivery_requires_direct_rfa_override() {
+        let mut settings = PageOverridesDto::default();
+        settings.delivery = Some(page::PageDelivery::Composer);
+        assert!(settings.validate_artifact().is_err());
+
+        settings.rfa = Some(RfaOverride::Replace {
+            old: "proxy_root".to_string(),
+            new: "page_v2".to_string(),
+        });
+        assert!(settings.validate_artifact().is_err());
+
+        settings.rfa = Some(RfaOverride::Direct("page_v2".to_string()));
+        assert!(settings.validate_artifact().is_ok());
     }
 
     fn test_variant(id: &str, weight: u32) -> Variant {

@@ -191,19 +191,14 @@ pub async fn register_page(
     state: web::Data<AppState>,
     config: web::Json<PageConfigDto>,
 ) -> HttpResponse {
-    if let Err(message) = validate_page_config_dto(&config) {
-        return HttpResponse::BadRequest()
-            .content_type("text/plain; charset=utf-8")
-            .body(message);
-    }
-
-    let route_config = route_config_from_dto(&config);
-
-    if let ComposerRoute::Page(page) = &route_config {
-        if let Err(message) = validate_page_config(page) {
-            return HttpResponse::BadRequest().body(message);
+    let route_config = match validated_route(&config) {
+        Ok(route) => route,
+        Err(message) => {
+            return HttpResponse::BadRequest()
+                .content_type("text/plain; charset=utf-8")
+                .body(message);
         }
-    }
+    };
 
     let mut routes = state.pages.lock().unwrap();
     routes.insert(
@@ -294,11 +289,14 @@ fn validate_page_delivery(config: &PageConfig) -> Result<(), &'static str> {
     }
 }
 
-fn route_config_from_dto(config: &PageConfigDto) -> ComposerRoute {
-    match page_method(config.method.as_deref()).as_str() {
-        "POST" => ComposerRoute::Submit(submit_route_from_dto(config)),
-        _ => ComposerRoute::Page(page_config_from_dto(config)),
+fn validated_route(config: &PageConfigDto) -> Result<ComposerRoute, &'static str> {
+    validate_page_config_dto(config)?;
+    if page_method(config.method.as_deref()) == "POST" {
+        return Ok(ComposerRoute::Submit(submit_route_from_dto(config)));
     }
+    let page = page_config_from_dto(config);
+    validate_page_config(&page)?;
+    Ok(ComposerRoute::Page(page))
 }
 
 fn page_config_from_dto(config: &PageConfigDto) -> PageConfig {
