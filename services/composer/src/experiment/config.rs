@@ -71,6 +71,23 @@ pub struct PageOverridesDto {
     pub interaction: Option<serde_json::Value>,
 }
 
+impl PageOverridesDto {
+    fn validate_artifact(&self) -> Result<(), &'static str> {
+        if let Some(page::PageDelivery::UpstreamProxy { origin, .. }) = &self.delivery {
+            if origin.trim().is_empty() {
+                return Err("Proxy pages must define an upstream origin");
+            }
+        }
+        match &self.page_type {
+            Some(kind) => page::validate_interaction(kind, self.interaction.as_ref()),
+            None if self.interaction.is_some() => {
+                page::validate_interaction(&page::PageType::Ifa, self.interaction.as_ref())
+            }
+            None => Ok(()),
+        }
+    }
+}
+
 impl ExperimentConfig {
     pub(super) fn variant(&self, variant_id: &str) -> Option<&Variant> {
         self.variants
@@ -87,6 +104,11 @@ pub async fn register_experiment(
     state: web::Data<AppState>,
     config: web::Json<ExperimentConfigDto>,
 ) -> HttpResponse {
+    for overrides in config.variants.iter().filter_map(|v| v.overrides.as_ref()) {
+        if let Err(message) = overrides.validate_artifact() {
+            return HttpResponse::BadRequest().body(message);
+        }
+    }
     let experiment = experiment_config_from_dto(&config);
 
     let mut experiments = state.experiments.lock().unwrap();
@@ -208,6 +230,19 @@ mod tests {
         };
 
         assert_eq!(experiment.default_variant().unwrap().id, "control");
+    }
+
+    #[test]
+    fn channel_overrides_validate_actions_even_when_the_type_is_inherited() {
+        let mut settings = PageOverridesDto::default();
+        settings.interaction = Some(serde_json::json!({"actions": {}}));
+        assert!(settings.validate_artifact().is_err());
+        settings.interaction = Some(serde_json::json!({
+            "actions": {"watch": {"consume": "stock.updates"}}
+        }));
+        assert!(settings.validate_artifact().is_ok());
+        settings.page_type = Some(page::PageType::Rfa);
+        assert!(settings.validate_artifact().is_err());
     }
 
     fn test_variant(id: &str, weight: u32) -> Variant {

@@ -199,6 +199,12 @@ pub async fn register_page(
 
     let route_config = route_config_from_dto(&config);
 
+    if let ComposerRoute::Page(page) = &route_config {
+        if let Err(message) = validate_page_config(page) {
+            return HttpResponse::BadRequest().body(message);
+        }
+    }
+
     let mut routes = state.pages.lock().unwrap();
     routes.insert(
         route_key(route_config.method(), route_config.path()),
@@ -221,11 +227,10 @@ pub async fn reset_pages(state: web::Data<AppState>) {
     routes.clear();
 }
 
-pub fn validate_page_config(config: &PageConfig) -> Result<(), &'static str> {
+fn validate_page_config(config: &PageConfig) -> Result<(), &'static str> {
     validate_page_delivery(config)?;
-    validate_page_interaction(&config.page_type, config.interaction.is_some())
+    super::validate_interaction(&config.page_type, config.interaction.as_ref())
 }
-
 
 fn validate_page_config_dto(config: &PageConfigDto) -> Result<(), &'static str> {
     match page_method(config.method.as_deref()).as_str() {
@@ -240,7 +245,10 @@ fn validate_page_route_dto(config: &PageConfigDto) -> Result<(), &'static str> {
         return Err("GET page routes must not define postService");
     }
 
-    let page_type = config
+    if config.path.trim().is_empty() {
+        return Err("GET page routes must define a nonblank path");
+    }
+    config
         .page_type
         .as_ref()
         .ok_or("GET page routes must define type")?;
@@ -255,7 +263,7 @@ fn validate_page_route_dto(config: &PageConfigDto) -> Result<(), &'static str> {
         }
     }
 
-    validate_page_interaction(page_type, config.interaction.is_some())
+    Ok(())
 }
 
 fn validate_submit_route_dto(config: &PageConfigDto) -> Result<(), &'static str> {
@@ -278,21 +286,10 @@ fn validate_submit_route_dto(config: &PageConfigDto) -> Result<(), &'static str>
 
 fn validate_page_delivery(config: &PageConfig) -> Result<(), &'static str> {
     match &config.delivery {
-        PageDelivery::Composer if config.rfa.is_empty() => Err("Composer pages must define an RFA"),
-        PageDelivery::UpstreamProxy { origin, .. } if origin.is_empty() => {
+        PageDelivery::Composer if config.rfa.trim().is_empty() => Err("Composer pages must define an RFA"),
+        PageDelivery::UpstreamProxy { origin, .. } if origin.trim().is_empty() => {
             Err("Proxy pages must define an upstream origin")
         }
-        _ => Ok(()),
-    }
-}
-
-fn validate_page_interaction(
-    page_type: &PageType,
-    has_interaction: bool,
-) -> Result<(), &'static str> {
-    match (page_type, has_interaction) {
-        (PageType::Rfa, true) => Err("RFA pages must not define interaction config"),
-        (PageType::Ifa, false) => Err("IFA pages must define interaction config"),
         _ => Ok(()),
     }
 }

@@ -34,7 +34,7 @@ Extend RFAs with client-side interaction capabilities (see [ADR-0013](../adr/001
 - MAY consume interaction and business events
 - MUST NOT emit business events
 
-### Proposed page registration validation
+### Page registration validation
 
 The Composer checks the shared rendering configuration before replacing a GET
 route. RFA pages omit interaction settings. IFA pages declare a nonempty
@@ -43,11 +43,15 @@ route. RFA pages omit interaction settings. IFA pages declare a nonempty
 the action. A subscription can operate without publishing. A paired action
 can receive a correlated response asynchronously.
 
-The Composer checks structure locally. Registration does not contact a broker
+The Composer validates action structure only during registration, including
+interaction settings supplied by experiment variants. It does not repeat
+schema validation for each render. Explicit IFA overrides supply their own
+actions. A channel-only override applies to an IFA. Switching to RFA drops
+inherited interaction settings. Registration does not contact a broker
 or backend. The Message Bridge resolves physical channels from deployment
 configuration. IFA and service owners verify their event contracts in CI/CD.
 Invalid configurations return HTTP 400 with the offending field and leave
-the active route unchanged. See the [quality scenario](10-quality-requirements.md#proposed-page-registration-performance-test).
+the active route unchanged. See the [quality scenario](10-quality-requirements.md#page-registration-performance-test).
 
 ## Message Bridge and Event-Based Interaction Model
 
