@@ -34,6 +34,21 @@ Extend RFAs with client-side interaction capabilities (see [ADR-0013](../adr/001
 - MAY consume interaction and business events
 - MUST NOT emit business events
 
+### Proposed page registration validation
+
+The Composer checks the shared rendering configuration before replacing a GET
+route. RFA pages omit interaction settings. IFA pages declare a nonempty
+`interaction.actions` map. Each named action supplies a nonblank logical
+`publish` or `consume` channel, or both. Additional properties may extend
+the action. A subscription can operate without publishing. A paired action
+can receive a correlated response asynchronously.
+
+The Composer checks structure locally. Registration does not contact a broker
+or backend. The Message Bridge resolves physical channels from deployment
+configuration. IFA and service owners verify their event contracts in CI/CD.
+Invalid configurations return HTTP 400 with the offending field and leave
+the active route unchanged. See the [quality scenario](10-quality-requirements.md#proposed-page-registration-performance-test).
+
 ## Message Bridge and Event-Based Interaction Model
 
 See [ADR-0011](../adr/0011-use-event-based-interaction-model-for-ui-artifacts.md), [ADR-0012](../adr/0012-define-interaction-event-lifecyle.md), [ADR-0014](../adr/0014-use-buffered-polling-based-event-delivery.md), [ADR-0015](../adr/0015-separate-experiment-assignment-from-interaction-channel-selection.md), [ADR-0016](../adr/0016-define-message-bridge-instances-and-chaining.md), [ADR-0017](../adr/0017-use-buffered-http-batch-delivery-for-message-bridges.md), [ADR-0018](../adr/0018-use-internal-brokers-and-governed-business-event-sourcing.md), and [ADR-0019](../adr/0019-use-state-carrying-business-events-for-shadow-and-experiment-services.md).

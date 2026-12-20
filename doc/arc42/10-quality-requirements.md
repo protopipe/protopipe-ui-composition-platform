@@ -115,3 +115,17 @@
 - Event-based interaction model for UI consistency
 - Broker-backed durable delivery for accepted interaction messages
 - Separation of observability and analytics concerns
+
+## Proposed page registration performance test
+
+Measure local validation on the Compose network using k6 against
+`POST /admin/config/pages`. Use five concurrent clients with separate paths.
+Each client cycles through an RFA, three IFAs (publish, consume, both) and
+an invalid replacement with no actions. Reuse each path to bound route count.
+Warm up for 10 seconds. Measure three 60-second runs on the same build.
+
+Proposed acceptance criteria for each run are p95 below 50 ms for valid and
+invalid registrations separately and zero unexpected status codes. Expect
+201 for valid requests and 400 for invalid ones. Check the last valid page
+after rejection in BDD. Record hardware, sample counts, percentiles and errors.
+This measures registration independently of rendering and message delivery.
