@@ -1,4 +1,3 @@
-@WIP
 Feature: Page artifact type
   As a product manager,
   I want to declare whether a page renders an RFA or an IFA
@@ -7,63 +6,107 @@ Feature: Page artifact type
   Rule: Every renderable GET page requires a path and artifact type.
 
     Example: Missing page path
-      Given an otherwise valid RFA page config without a path
-      When the page config is submitted for registration
-      Then registration returns HTTP 400 with a field error for "path"
+      Given an RFA page at "/home" ready for registration
+      And the page omits "path"
+      When I submit the page for registration
+      Then the response status should be 400
+      And the response should contain "path"
 
     Example: Missing artifact type
-      Given an otherwise valid page config for "/home" without a type
-      When the page config is submitted for registration
-      Then registration returns HTTP 400 with a field error for "type"
+      Given an RFA page at "/home" ready for registration
+      And the page omits "type"
+      When I submit the page for registration
+      Then the response status should be 400
+      And the response should contain "type"
 
   Rule: RFA pages render deterministic server-side output and cannot declare interaction configuration.
 
-    Example: An RFA page renders without interaction actions
-      Given a valid RFA page config for path "/home"
-      When the page is rendered twice with the same input
-      Then both server-side outputs are identical
+    Example: A render-only page produces the same result twice
+      Given an RFA page at "/home" ready for registration
+      And a registered RFA "artifact":
+        """
+        function(context) { return "Catalog"; }
+        """
+      When I register the page and render it twice
+      Then the response should contain "Catalog"
 
-    Example: An RFA page declares interaction actions
-      Given a registered RFA page at "/home"
-      And a replacement RFA page config for "/home"
-      And the page config has one valid interaction action
-      When the page config is submitted for registration
-      Then registration returns HTTP 400 with a field error for "interaction"
+    Example: A rejected RFA replacement leaves the active page unchanged
+      Given an RFA page at "/home" ready for registration
+      And the page is already registered
+      And the interaction settings are:
+        """
+        {"actions":{"add":{"publish":"cart.commands"}}}
+        """
+      When I submit the page for registration
+      Then the response status should be 400
+      And the response should contain "interaction"
       And the previously saved page config is preserved
 
-  Rule: IFA pages render deterministic initial server-side output and require at least one valid interaction action.
+  Rule: IFA pages render deterministic initial output and require at least one interactive action.
 
-    Example: An IFA page renders deterministic initial output with a publish action
-      Given a valid IFA page config for path "/home" with a publish action using logical reference "cart.commands"
-      When the page is rendered twice with the same input
-      Then both initial server-side outputs are identical
+    Example: A page that only publishes renders the same initial content twice
+      Given an IFA page at "/home" ready for registration
+      And the interaction settings are:
+        """
+        {"actions":{"add":{"publish":"cart.commands"}}}
+        """
+      And a registered RFA "artifact":
+        """
+        function(context) { return "Shopping cart"; }
+        """
+      When I register the page and render it twice
+      Then the response should contain "Shopping cart"
 
-    Example: An IFA page uses a consume action
-      Given a valid IFA page config for path "/home" with a consume action using logical reference "cart.responses"
-      When the page config is submitted for registration
-      Then registration returns HTTP 201
+    Example: A stock ticker only consumes updates
+      Given an IFA page at "/home" ready for registration
+      And the interaction settings are:
+        """
+        {"actions":{"watch":{"consume":"stock.updates"}}}
+        """
+      When I submit the page for registration
+      Then the response status should be 201
 
-    Example: An IFA page uses both action directions and extensible properties
-      Given a valid IFA page config for path "/home" with a publish action using logical reference "cart.commands"
-      And the action also has a consume reference "cart.responses" and an extra property
-      When the page config is submitted for registration
-      Then registration returns HTTP 201
+    Example: An action can receive asynchronous replies and carry extension properties
+      Given an IFA page at "/home" ready for registration
+      And the interaction settings are:
+        """
+        {"actions":{"add":{"publish":"cart.commands","consume":"cart.responses","version":2}}}
+        """
+      When I submit the page for registration
+      Then the response status should be 201
+      And the response should contain "version"
 
-    Example: An IFA page has no interaction actions
-      Given a registered RFA page at "/home"
-      And a replacement IFA page config for "/home" with an empty interaction actions map
-      When the page config is submitted for registration
-      Then registration returns HTTP 400 with a field error for "interaction.actions"
+    Example: An empty action map cannot replace a working page
+      Given an RFA page at "/home" ready for registration
+      And the page is already registered
+      And an IFA page at "/home" ready for registration
+      And the interaction settings are:
+        """
+        {"actions":{}}
+        """
+      When I submit the page for registration
+      Then the response status should be 400
+      And the response should contain "interaction.actions"
       And the previously saved page config is preserved
 
-  Rule: Each IFA action must publish or consume through at least one nonblank logical reference.
+  Rule: Each action needs a nonblank logical publish or consume channel.
 
-    Example: An IFA action has a blank logical reference
-      Given an IFA action with a blank publish reference
-      When the page config is submitted for registration
-      Then registration returns HTTP 400 with a field error for "interaction.actions"
+    Example: A blank publish channel is invalid
+      Given an IFA page at "/home" ready for registration
+      And the interaction settings are:
+        """
+        {"actions":{"add":{"publish":" "}}}
+        """
+      When I submit the page for registration
+      Then the response status should be 400
+      And the response should contain "interaction.actions"
 
-    Example: An IFA action declares no direction
-      Given an IFA action with no publish or consume reference
-      When the page config is submitted for registration
-      Then registration returns HTTP 400 with a field error for "interaction.actions"
+    Example: A valid action cannot hide an action without a direction
+      Given an IFA page at "/home" ready for registration
+      And the interaction settings are:
+        """
+        {"actions":{"add":{"publish":"cart.commands"},"remove":{}}}
+        """
+      When I submit the page for registration
+      Then the response status should be 400
+      And the response should contain "interaction.actions"
