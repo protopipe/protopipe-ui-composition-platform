@@ -89,8 +89,6 @@ async fn render_resolved_page(
 ) -> Result<HttpResponse, HttpResponse> {
     let page_config = resolved_page_config.page_config.clone();
 
-    validate_page(&page_config)?;
-
     match &page_config.delivery {
         page::PageDelivery::Composer => {
             validate_rfa_exists(state, &page_config)?;
@@ -109,13 +107,6 @@ async fn render_resolved_page(
             .await
         }
     }
-}
-
-fn validate_page(page_config: &page::PageConfig) -> Result<(), HttpResponse> {
-    page::validate_page_config(page_config).map_err(|message| {
-        log::error!("Invalid page config for {}: {}", page_config.path, message);
-        internal_error("Invalid page config", message)
-    })
 }
 
 fn validate_rfa_exists(

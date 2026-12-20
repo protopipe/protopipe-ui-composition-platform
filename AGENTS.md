@@ -38,3 +38,15 @@ documented system concepts:
 
 Use the repo-local Codex skill `skills/architecture-docs-governance/SKILL.md`
 for architecture-document review and consistency work.
+
+## Grill Sessions
+
+For a Grill Session or a new or changed BDD feature, start with
+[grill-session](skills/grill-session/SKILL.md). Use one branch per feature
+file. Follow its discovery, design, delivery and review steps in order.
+Resume an existing session at its first incomplete step.
+
+Agents speak concise, unambiguous aviation English with the user and each
+other. Use short fragments only for simple internal tasks where meaning is
+clear. Write repository content, documentation, features, commits and pull
+requests in natural English.

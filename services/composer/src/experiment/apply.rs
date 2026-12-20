@@ -113,8 +113,13 @@ fn apply_data(page_config: &mut page::PageConfig, overrides: &PageOverrides) {
 }
 
 fn apply_interaction(page_config: &mut page::PageConfig, overrides: &PageOverrides) {
-    if let Some(interaction) = &overrides.interaction {
-        page_config.interaction = Some(interaction.clone());
+    match page_config.page_type {
+        page::PageType::Rfa => page_config.interaction = None,
+        page::PageType::Ifa => {
+            if let Some(settings) = &overrides.interaction {
+                page_config.interaction = Some(settings.clone());
+            }
+        }
     }
 }
 
@@ -198,6 +203,19 @@ mod tests {
         );
 
         assert_eq!(page_config.rfa, "p_landing_v1");
+    }
+
+    #[test]
+    fn switching_to_rfa_drops_inherited_actions() {
+        let mut config = test_page_config("catalog");
+        config.page_type = page::PageType::Ifa;
+        config.interaction = Some(serde_json::json!({"actions":{"watch":{"consume":"stock"}}}));
+        let overrides = PageOverrides {
+            page_type: Some(page::PageType::Rfa),
+            ..Default::default()
+        };
+        apply_overrides(&mut config, &mut Vec::new(), &ExperimentScope::default(), &overrides);
+        assert!(config.interaction.is_none());
     }
 
     fn test_page_config(rfa: &str) -> page::PageConfig {

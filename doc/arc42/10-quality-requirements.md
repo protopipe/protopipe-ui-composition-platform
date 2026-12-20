@@ -115,3 +115,24 @@
 - Event-based interaction model for UI consistency
 - Broker-backed durable delivery for accepted interaction messages
 - Separation of observability and analytics concerns
+
+## Page registration performance test
+
+Measure local validation on the Compose network using k6 against
+`POST /admin/config/pages`. Use five concurrent clients with separate paths.
+Each client cycles through an RFA, three IFAs (publish, consume, both) and
+an invalid replacement with no actions. Reuse each path to bound route count.
+Warm up for 10 seconds. Measure three 60-second runs on the same build.
+
+Acceptance criteria for each run are p95 below 50 ms for valid and
+invalid registrations separately and zero unexpected status codes. Expect
+201 for valid requests and 400 for invalid ones. Check the last valid page
+after rejection in BDD. Record hardware, sample counts, percentiles and errors.
+This measures registration independently of rendering and message delivery.
+
+Run `tests/load/check-page-registration.sh` with Podman Compose after building
+the current Composer image. Manual CI runs execute this check after the BDD
+suite. The test uses dedicated paths and replaces their contents repeatedly.
+Use an isolated test stack. Registration must work without a broker connection
+or a deployed backend. Inspect the registration path for network access and
+check deterministic rendering separately through the page artifact examples.
