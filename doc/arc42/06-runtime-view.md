@@ -24,8 +24,14 @@ Request
    - If consent given: assign variant based on assignment rules
    - Assignment is sticky and based on session or user identifiers
    - Pinned assignments are supported for development and preview use cases
+   - Every matching experiment is evaluated against the original resolved Page
+     configuration. Assignments and consent or expiration cookies are retained
+     independently for each experiment.
 4. **Page Override Application**: Apply experiment-based Page data and artifact
-   overrides before any backend data is loaded.
+   overrides before any backend data is loaded. Generic scope overrides apply
+   before more specific path and namespace scopes. For nested RFA replacements,
+   the most specific namespace match is considered first. Root RFA replacement
+   checks use the original Page RFA, preventing chained replacements.
 5. **Page Data Resolution**: Resolve declared data values for the effective Page
    configuration. `restService` values are loaded server-side by the Composer
    through named Services, with explicit timeouts and degraded rendering
