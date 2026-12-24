@@ -1486,6 +1486,32 @@ async fn check_response_contains_cookie(
     );
 }
 
+#[then(regex = r#"^the response should set experiment cookies "([^"]+)" and "([^"]+)"$"#)]
+async fn response_sets_independent_experiment_cookies(
+    world: &mut ComposerWorld,
+    first: String,
+    second: String,
+) {
+    let headers = world.last_headers.as_ref().expect("No response received");
+    let cookies = headers
+        .get_all("Set-Cookie")
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .collect::<Vec<_>>();
+    assert!(
+        cookies
+            .iter()
+            .any(|cookie| cookie.starts_with(&format!("pp_experiment_{}=challenger", first))),
+        "First experiment cookie missing: {cookies:?}"
+    );
+    assert!(
+        cookies
+            .iter()
+            .any(|cookie| cookie.starts_with(&format!("pp_experiment_{}=challenger", second))),
+        "Second experiment cookie missing: {cookies:?}"
+    );
+}
+
 #[then(
     regex = r#"^the response should not contain a Cookie "pp_experiment_welcome_message_test" with value \"([^\"]+)\" or \"([^\"]+)\"$"#
 )]

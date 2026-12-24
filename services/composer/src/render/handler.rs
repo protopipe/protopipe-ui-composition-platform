@@ -157,7 +157,7 @@ async fn render_proxy_page_response(
 
     let mut response = HttpResponse::Ok();
     response.content_type(page_config.content_type.clone());
-    add_assignment_cookie(&mut response, &resolved_page_config.assignment_cookie);
+    add_assignment_cookies(&mut response, &resolved_page_config.assignment_cookies);
     Ok(response.streaming(body_stream))
 }
 
@@ -416,7 +416,16 @@ fn add_assignment_cookie_from_resolved_page(
     response: &mut actix_web::HttpResponseBuilder,
     resolved_page_config: &experiment::ResolvedPageConfig,
 ) {
-    add_assignment_cookie(response, &resolved_page_config.assignment_cookie);
+    add_assignment_cookies(response, &resolved_page_config.assignment_cookies);
+}
+
+fn add_assignment_cookies(
+    response: &mut actix_web::HttpResponseBuilder,
+    assignment_cookies: &[actix_web::cookie::Cookie<'static>],
+) {
+    for cookie in assignment_cookies {
+        response.cookie(cookie.clone());
+    }
 }
 
 fn add_assignment_cookie(
