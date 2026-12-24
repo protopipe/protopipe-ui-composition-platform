@@ -44,7 +44,7 @@ together with the source code.
 
 ## Proposed Decisions
 
-_(none at this time)_
+- [ADR-0025: Compose Independent Experiment Overrides](0025-compose-independent-experiment-overrides.md)
 
 ---
 
